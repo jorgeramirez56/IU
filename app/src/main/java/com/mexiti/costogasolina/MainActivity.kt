@@ -1,27 +1,49 @@
 package com.mexiti.costogasolina
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mexiti.costogasolina.ui.theme.CostoGasolinaTheme
+import java.text.NumberFormat
+
+//private val Unit.monto_total: Int
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +51,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CostoGasolinaTheme {
                 // A surface container using the 'background' color from the theme
+                Scaffold(modifier = Modifier.fillMaxSize()){}
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -40,39 +63,113 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@SuppressLint("RememberReturnType")
 @Composable
-fun CostGasLayout(name: String) {
-    Column {
+fun CostGasLayout(
+    name: String,
+    modifier: Modifier = Modifier) {
+    var precioLitroEntrada by remember{
+        mutableStateOf("")
+    }
+    var cantLitrosEntrada by remember{
+        mutableStateOf("")
+    }
+    var propinaEntrada by remember{
+        mutableStateOf("")
+    }
+    var agregar_Propina by remember{
+        mutableStateOf(false)
+    }
+
+    val precioLitro = precioLitroEntrada.toDoubleOrNull() ?:0.0
+    val cantLitros = cantLitrosEntrada.toDoubleOrNull() ?:0.0
+    val propina = propinaEntrada.toDoubleOrNull() ?:0.0
+
+    val total = calcularMonto(precioLitro,cantLitros,propina,agregar_Propina)
+
+
+    Column (
+        modifier = modifier
+            .fillMaxSize()
+            .padding(20.dp)
+            .background(Color.LightGray),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally
+
+    )
+    {
+        Spacer(
+            modifier = modifier.height(240.dp))
         Text(
             text = stringResource(R.string.calcular_monto),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
 
             )
-       EditNumberField(
-           label = R.string.ingresa_gasolina,
-           leadingIcon = R.drawable.money_gas ,
-           keyboardsOptions = KeyboardOptions.Default.copy(
-               keyboardType = KeyboardType.Number,
-               imeAction = ImeAction.Next
-           ),
-           value = "10.0",
-           onValueChanged = {}
-       )
-        TextField(
-            value = stringResource(R.string.litros),
-            onValueChange = {}
+
+
+    }
+
+    Column (
+        modifier = modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.Center
+
+    ){
+        EditNumberField(
+            label = R.string.ingresa_gasolina,
+            leadingIcon = R.drawable.money_gas,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = precioLitroEntrada,
+            onValueChanged = {
+                precioLitroEntrada = it
+            }
         )
-        TextField(
-            value = stringResource(R.string.propina) ,
-            onValueChange = {}
+        EditNumberField(
+            label = R.string.litros,
+            leadingIcon = R.drawable.gasolina,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = cantLitrosEntrada,
+            onValueChanged = {
+                cantLitrosEntrada = it
+            }
         )
-        Switch(
-            checked = false,
-            onCheckedChange =  {}
+        //Componente personalizado
+        EditNumberField(
+            label = R.string.propina,
+            leadingIcon = R.drawable.baseline_monetization_on_24,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = propinaEntrada,
+            onValueChanged = {
+                propinaEntrada = it
+            }
         )
+        Spacer(
+            modifier = modifier.height(10.dp))
         Text(
-            text = "Total:  $"
+            text = "¿Desea agregar propina?")
+        Switch(
+            checked = agregar_Propina,
+            onCheckedChange =  {agregar_Propina = it}
         )
 
+        Text(
+            text = stringResource(R.string.monto_total,total),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+
+        )
     }
 
 }
@@ -104,4 +201,13 @@ fun CostGasLayoutPreview() {
     CostoGasolinaTheme {
         CostGasLayout("Android")
     }
+}
+
+private fun calcularMonto(precio:Double, cantLitros:Double, propina: Double, agregar_Propina: Boolean):String{
+    var monto = precio * cantLitros
+    if (agregar_Propina)
+    {
+        monto = monto + propina
+    }
+    return NumberFormat.getCurrencyInstance().format(monto)
 }
